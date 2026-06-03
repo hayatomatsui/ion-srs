@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>イオン間隔反復トレーナー</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&family=Outfit:wght@400;600;800&display=swap');
+
+  :root {
+    --bg: #0f1420; --bg-card: #1a2236; --bg-soft: #232d47;
+    --plus: #ff6b6b; --plus-soft: #2d1f2a;
+    --minus: #4dabf7; --minus-soft: #1a2735;
+    --eq: #51cf66; --eq-soft: rgba(81,207,102,0.15);
+    --accent: #ffd43b; --text: #e8edf5; --text-dim: #8b97ad; --line: #2e3a57;
+    --again: #ff6b6b; --hard: #ffa94d; --good: #51cf66; --easy: #4dabf7;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Zen Maru Gothic', sans-serif;
+    background:
+      radial-gradient(circle at 15% 20%, rgba(255,107,107,0.08), transparent 40%),
+      radial-gradient(circle at 85% 80%, rgba(77,171,247,0.08), transparent 40%),
+      var(--bg);
+    color: var(--text); min-height: 100vh; padding: 20px 16px 60px;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .wrap { max-width: 680px; margin: 0 auto; }
+  header { text-align: center; margin-bottom: 18px; }
+  header h1 {
+    font-size: clamp(1.5rem, 5.5vw, 2.1rem); font-weight: 900; letter-spacing: 0.03em;
+    background: linear-gradient(100deg, var(--plus), var(--accent) 50%, var(--minus));
+    -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  header p { color: var(--text-dim); font-size: 0.82rem; margin-top: 4px; }
+  sub { font-size: 0.6em; } sup { font-size: 0.6em; }
+
+  .cloud-pill {
+    display:inline-flex; align-items:center; gap:5px; font-size:0.7rem; font-weight:700;
+    color: var(--minus); background: var(--minus-soft); padding:3px 10px; border-radius:14px; margin-top:8px;
+  }
+
+  /* LOGIN */
+  .login { background: var(--bg-card); border: 2px solid var(--line); border-radius: 24px; padding: 32px 24px; text-align: center; margin-top: 24px; }
+  .login h2 { font-size: 1.2rem; margin-bottom: 6px; }
+  .login p { color: var(--text-dim); font-size: 0.85rem; margin-bottom: 20px; line-height: 1.6; }
+  .login input {
+    font-family: inherit; font-size: 1.1rem; font-weight: 700; text-align: center;
+    width: 100%; padding: 14px; border-radius: 14px; border: 2px solid var(--line);
+    background: var(--bg-soft); color: var(--text); margin-bottom: 14px;
+  }
+  .login input:focus { outline: none; border-color: var(--accent); }
+  .login .start-btn {
+    font-family: inherit; font-weight: 800; font-size: 1.05rem; width: 100%; padding: 15px;
+    border: none; border-radius: 14px; background: var(--accent); color: var(--bg); cursor: pointer; transition: transform 0.15s;
+  }
+  .login .start-btn:active { transform: scale(0.97); }
+  .login .start-btn:disabled { opacity: 0.5; }
+  .returning { margin-top: 18px; }
+  .returning .ret-label { color: var(--text-dim); font-size: 0.78rem; margin-bottom: 8px; }
+  .ret-chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+  .ret-chip { font-family: inherit; font-weight: 700; font-size: 0.82rem; padding: 8px 16px; border-radius: 18px; cursor: pointer; background: var(--bg-soft); color: var(--text); border: 1.5px solid var(--line); }
+  .ret-chip:active { transform: scale(0.95); }
+
+  .app-body { display: none; }
+
+  .userbar { display: flex; align-items: center; justify-content: space-between; background: var(--bg-card); border: 1.5px solid var(--line); border-radius: 16px; padding: 10px 16px; margin-bottom: 16px; }
+  .userbar .who { font-weight: 700; font-size: 0.92rem; }
+  .userbar .who .uname { color: var(--accent); }
+  .userbar .switch { font-family: inherit; font-size: 0.75rem; font-weight: 700; color: var(--text-dim); background: var(--bg-soft); border: 1.5px solid var(--line); padding: 6px 12px; border-radius: 14px; cursor: pointer; }
+
+  .stats { display: grid; grid-template-columns: repeat(4,1fr); gap: 8px; margin-bottom: 16px; }
+  .stat { background: var(--bg-card); border: 1.5px solid var(--line); border-radius: 14px; padding: 12px 4px; text-align: center; }
+  .stat .num { font-family:'Outfit',sans-serif; font-weight: 800; font-size: 1.4rem; }
+  .stat .lbl { font-size: 0.68rem; color: var(--text-dim); margin-top: 2px; }
+  .stat.due .num { color: var(--accent); }
+  .stat.new .num { color: var(--minus); }
+  .stat.learning .num { color: var(--hard); }
+  .stat.mastered .num { color: var(--good); }
+
+  .filters { display: flex; gap: 8px; justify-content: center; margin-bottom: 18px; flex-wrap: wrap; }
+  .chip { font-family: inherit; font-weight: 700; font-size: 0.78rem; padding: 7px 16px; border-radius: 20px; cursor: pointer; background: var(--bg-card); color: var(--text-dim); border: 1.5px solid var(--line); transition: all 0.18s; }
+  .chip.on { color: var(--bg); border-color: transparent; }
+  .chip.on[data-c="plus"]  { background: var(--plus); }
+  .chip.on[data-c="minus"] { background: var(--minus); }
+  .chip.on[data-c="eq"]    { background: var(--eq); }
+  .chip.on[data-c="all"]   { background: var(--accent); }
+
+  .flashcard { position: relative; height: 290px; perspective: 1200px; cursor: pointer; margin-bottom: 16px; }
+  .flip-inner { position: absolute; inset: 0; transition: transform 0.28s cubic-bezier(.4,.05,.2,1); transform-style: preserve-3d; }
+  .flashcard.flipped .flip-inner { transform: rotateY(180deg); }
+  .face { position: absolute; inset: 0; backface-visibility: hidden; border-radius: 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; text-align: center; border: 2px solid var(--line); }
+  .face-front { background: var(--bg-card); }
+  .face-back { background: var(--bg-soft); transform: rotateY(180deg); }
+  .badge { position: absolute; top: 16px; left: 16px; font-size: 0.72rem; font-weight: 700; padding: 4px 12px; border-radius: 20px; }
+  .badge.plus  { background: var(--plus-soft); color: var(--plus); }
+  .badge.minus { background: var(--minus-soft); color: var(--minus); }
+  .badge.eq    { background: var(--eq-soft); color: var(--eq); }
+  .lvl-tag { position:absolute; top:16px; right:16px; font-size:0.68rem; font-weight:700; color: var(--text-dim); background: var(--bg-soft); padding: 4px 10px; border-radius: 14px; }
+  .face .label { font-size: 1.6rem; font-weight: 700; }
+  .face .formula { font-family:'Outfit',sans-serif; font-size: 2.7rem; font-weight: 800; margin-top: 6px; }
+  .face .formula.plusclr  { color: var(--plus); }
+  .face .formula.minusclr { color: var(--minus); }
+  .face .reading { color: var(--text-dim); font-size: 0.88rem; margin-top: 10px; }
+  .face .hint { position:absolute; bottom: 16px; color: var(--text-dim); font-size: 0.72rem; opacity: 0.7; }
+  .multi-note { margin-top:12px; font-size:0.78rem; color: var(--accent); background: rgba(255,212,59,0.1); padding: 6px 12px; border-radius: 12px; }
+  .eq-display { font-family:'Outfit',sans-serif; font-size: clamp(1.3rem,6.5vw,2.3rem); font-weight: 800; }
+  .eq-display .arrow { color: var(--accent); margin: 0 8px; }
+  .eq-display .cat { color: var(--plus); } .eq-display .an { color: var(--minus); }
+
+  .show-answer-btn { width: 100%; font-family: inherit; font-weight: 800; font-size: 1.05rem; padding: 16px; border: none; border-radius: 16px; background: var(--accent); color: var(--bg); cursor: pointer; transition: transform 0.15s; }
+  .show-answer-btn:active { transform: scale(0.97); }
+  .ratings { display: grid; grid-template-columns: repeat(4,1fr); gap: 8px; }
+  .rate-btn { font-family: inherit; font-weight: 700; padding: 14px 4px; border: none; border-radius: 14px; cursor: pointer; transition: transform 0.12s; color: #fff; display: flex; flex-direction: column; gap: 3px; align-items: center; }
+  .rate-btn:active { transform: scale(0.94); }
+  .rate-btn .rt { font-size: 0.92rem; }
+  .rate-btn .iv { font-size: 0.66rem; opacity: 0.85; font-family:'Outfit',sans-serif; }
+  .rate-btn.again { background: var(--again); }
+  .rate-btn.hard  { background: var(--hard); }
+  .rate-btn.good  { background: var(--good); }
+  .rate-btn.easy  { background: var(--easy); }
+
+  .hidden { display: none !important; }
+
+  .done-card { background: var(--bg-card); border: 2px solid var(--eq); border-radius: 24px; padding: 40px 24px; text-align: center; margin-bottom: 16px; }
+  .done-card .big { font-size: 3rem; margin-bottom: 10px; }
+  .done-card h2 { font-size: 1.3rem; margin-bottom: 8px; }
+  .done-card p { color: var(--text-dim); font-size: 0.88rem; line-height: 1.6; }
+  .done-card .restart { margin-top: 18px; font-family: inherit; font-weight: 700; font-size: 0.9rem; padding: 12px 24px; border: 1.5px solid var(--line); border-radius: 14px; background: var(--bg-soft); color: var(--text); cursor: pointer; }
+
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(80px); background: var(--bg-soft); border: 1.5px solid var(--line); color: var(--text); padding: 12px 22px; border-radius: 30px; font-size: 0.85rem; font-weight: 700; box-shadow: 0 8px 24px rgba(0,0,0,0.4); opacity: 0; transition: all 0.3s; z-index: 50; }
+  .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+  .save-status { text-align:center; font-size: 0.72rem; color: var(--text-dim); margin-top: 8px; min-height: 16px; }
+  .spinner { display:inline-block; width:14px; height:14px; border:2px solid var(--line); border-top-color: var(--accent); border-radius:50%; animation: spin 0.7s linear infinite; vertical-align:middle; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>イオン間隔反復トレーナー</h1>
+    <p>中学理科 ｜ 忘れたころに自動で出題（間隔反復）</p>
+    <div class="cloud-pill">☁️ クラウド保存：どの端末でも続きから</div>
+  </header>
+
+  <!-- LOGIN -->
+  <div class="login" id="login">
+    <h2>👤 名前を入れてはじめよう</h2>
+    <p>あなた専用の暗記スケジュールがクラウドに保存されます。<br>学校でも家でも、同じ名前で続きから復習できます。</p>
+    <input type="text" id="nameInput" placeholder="なまえ（例：たろう）" maxlength="20" autocomplete="off">
+    <button class="start-btn" id="startBtn">はじめる</button>
+    <div class="returning hidden" id="returning">
+      <div class="ret-label">前に使った人はこちら 👇</div>
+      <div class="ret-chips" id="retChips"></div>
+    </div>
+  </div>
+
+  <!-- APP -->
+  <div class="app-body" id="appBody">
+    <div class="userbar">
+      <div class="who">👤 <span class="uname" id="userName"></span> さん</div>
+      <button class="switch" id="switchBtn">切り替え</button>
+    </div>
+
+    <div class="stats">
+      <div class="stat due"><div class="num" id="sDue">0</div><div class="lbl">復習</div></div>
+      <div class="stat new"><div class="num" id="sNew">0</div><div class="lbl">新規</div></div>
+      <div class="stat learning"><div class="num" id="sLearn">0</div><div class="lbl">学習中</div></div>
+      <div class="stat mastered"><div class="num" id="sMaster">0</div><div class="lbl">習得</div></div>
+    </div>
+
+    <div class="filters" id="filters">
+      <button class="chip on" data-c="all">すべて</button>
+      <button class="chip" data-c="plus">陽イオン</button>
+      <button class="chip" data-c="minus">陰イオン</button>
+      <button class="chip" data-c="eq">電離式</button>
+    </div>
+
+    <div id="studyArea">
+      <div class="flashcard" id="flashcard">
+        <div class="flip-inner">
+          <div class="face face-front" id="cardFront"></div>
+          <div class="face face-back" id="cardBack"></div>
+        </div>
+      </div>
+      <button class="show-answer-btn" id="showBtn">答えを見る</button>
+      <div class="ratings hidden" id="ratings">
+        <button class="rate-btn again" data-q="0"><span class="rt">もう一度</span><span class="iv" id="iv0"></span></button>
+        <button class="rate-btn hard"  data-q="1"><span class="rt">むずかしい</span><span class="iv" id="iv1"></span></button>
+        <button class="rate-btn good"  data-q="2"><span class="rt">できた</span><span class="iv" id="iv2"></span></button>
+        <button class="rate-btn easy"  data-q="3"><span class="rt">かんたん</span><span class="iv" id="iv3"></span></button>
+      </div>
+      <div class="save-status" id="saveStatus"></div>
+    </div>
+
+    <div class="done-card hidden" id="doneCard">
+      <div class="big">🎉</div>
+      <h2 id="doneTitle">今日の復習おわり！</h2>
+      <p id="doneMsg"></p>
+      <button class="restart" id="restartBtn">もう一周する</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ================= SUPABASE CONFIG ================= */
+const SUPABASE_URL = "https://fisykccxccitoolhceuh.supabase.co";
+const SUPABASE_KEY = "sb_publishable_GTEbRDKLwf0OfajUOZ0Rgw_aIhJOPbM";
+const TABLE = "srs_progress";
+const REST = SUPABASE_URL + "/rest/v1/" + TABLE;
+const HEADERS = {
+  "apikey": SUPABASE_KEY,
+  "Authorization": "Bearer " + SUPABASE_KEY,
+  "Content-Type": "application/json"
+};
+
+async function sbListUsers(){
+  try {
+    const r = await fetch(REST + "?select=username&order=updated_at.desc&limit=12", { headers: HEADERS });
+    if(!r.ok) return [];
+    const rows = await r.json();
+    return rows.map(x=>x.username);
+  } catch(e){ return []; }
+}
+async function sbLoad(username){
+  try {
+    const r = await fetch(REST + "?username=eq." + encodeURIComponent(username) + "&select=progress", { headers: HEADERS });
+    if(!r.ok) return {};
+    const rows = await r.json();
+    if(rows.length) return rows[0].progress || {};
+  } catch(e){}
+  return {};
+}
+async function sbSave(username, progressObj){
+  // upsert via POST with merge-duplicates
+  const r = await fetch(REST, {
+    method: "POST",
+    headers: { ...HEADERS, "Prefer": "resolution=merge-duplicates,return=minimal" },
+    body: JSON.stringify({ username, progress: progressObj, updated_at: new Date().toISOString() })
+  });
+  if(!r.ok){ throw new Error("save failed " + r.status); }
+}
+
+/* ================= DATA ================= */
+const cations = [
+  {id:"H",  name:"水素イオン", formula:"H<sup>+</sup>", plain:"H⁺"},
+  {id:"Na", name:"ナトリウムイオン", formula:"Na<sup>+</sup>", plain:"Na⁺"},
+  {id:"K",  name:"カリウムイオン", formula:"K<sup>+</sup>", plain:"K⁺"},
+  {id:"Cu", name:"銅イオン", formula:"Cu<sup>2+</sup>", plain:"Cu²⁺"},
+  {id:"Zn", name:"亜鉛イオン", formula:"Zn<sup>2+</sup>", plain:"Zn²⁺"},
+  {id:"Mg", name:"マグネシウムイオン", formula:"Mg<sup>2+</sup>", plain:"Mg²⁺"},
+  {id:"NH4",name:"アンモニウムイオン", formula:"NH<sub>4</sub><sup>+</sup>", plain:"NH₄⁺", multi:true},
+];
+const anions = [
+  {id:"Cl", name:"塩化物イオン", formula:"Cl<sup>−</sup>", plain:"Cl⁻"},
+  {id:"OH", name:"水酸化物イオン", formula:"OH<sup>−</sup>", plain:"OH⁻", multi:true},
+  {id:"SO4",name:"硫酸イオン", formula:"SO<sub>4</sub><sup>2−</sup>", plain:"SO₄²⁻", multi:true},
+  {id:"NO3",name:"硝酸イオン", formula:"NO<sub>3</sub><sup>−</sup>", plain:"NO₃⁻", multi:true},
+  {id:"CO3",name:"炭酸イオン", formula:"CO<sub>3</sub><sup>2−</sup>", plain:"CO₃²⁻", multi:true},
+];
+const equations = [
+  {id:"NaCl", name:"塩化ナトリウム", left:"NaCl", cat:"Na<sup>+</sup>", an:"Cl<sup>−</sup>"},
+  {id:"HCl",  name:"塩化水素", left:"HCl", cat:"H<sup>+</sup>", an:"Cl<sup>−</sup>"},
+  {id:"CuCl2",name:"塩化銅", left:"CuCl<sub>2</sub>", cat:"Cu<sup>2+</sup>", an:"2Cl<sup>−</sup>"},
+  {id:"NaOH", name:"水酸化ナトリウム", left:"NaOH", cat:"Na<sup>+</sup>", an:"OH<sup>−</sup>"},
+];
+const ALL_CARDS = [
+  ...cations.map(c=>({...c, type:"plus", key:"plus_"+c.id})),
+  ...anions.map(c=>({...c, type:"minus", key:"minus_"+c.id})),
+  ...equations.map(c=>({...c, type:"eq", key:"eq_"+c.id})),
+];
+
+/* ================= SRS ENGINE ================= */
+const MIN = 60*1000, DAY = 24*60*MIN;
+function schedule(card, q){
+  let ease = card.ease ?? 2.5;
+  let reps = card.reps ?? 0;
+  let interval;
+  if(q===0){ reps = 0; ease = Math.max(1.3, ease-0.2); interval = 1*MIN; }
+  else if(q===1){ ease = Math.max(1.3, ease-0.15); interval = reps===0 ? 5*MIN : (card.interval||DAY)*1.2; reps++; }
+  else if(q===2){ if(reps===0) interval=10*MIN; else if(reps===1) interval=1*DAY; else interval=(card.interval||DAY)*ease; reps++; }
+  else { ease=ease+0.15; interval = reps===0 ? 1*DAY : (card.interval||DAY)*ease*1.3; reps++; }
+  return {interval, ease, reps};
+}
+function previewIntervals(card){ return [0,1,2,3].map(q=>fmtInterval(schedule({...card}, q).interval)); }
+function fmtInterval(ms){
+  if(ms < 60*MIN) return Math.round(ms/MIN)+"分";
+  if(ms < DAY) return Math.round(ms/(60*MIN))+"時間";
+  const d = ms/DAY;
+  if(d < 30) return Math.round(d)+"日";
+  if(d < 365) return Math.round(d/30)+"ヶ月";
+  return (d/365).toFixed(1)+"年";
+}
+
+/* ================= STATE ================= */
+let currentUser=null, progress={}, filter="all", queue=[], currentCard=null, saveTimer=null;
+function now(){ return Date.now(); }
+function getState(key){ return progress[key] || null; }
+function cardCategory(key){
+  const st=getState(key);
+  if(!st) return "new";
+  if(now()>=st.due) return (st.reps>=3 && st.interval>=21*DAY) ? "due-mastered" : "due";
+  return (st.reps>=3 && st.interval>=21*DAY) ? "mastered" : "learning";
+}
+function pool(){ return filter==="all" ? ALL_CARDS : ALL_CARDS.filter(c=>c.type===filter); }
+
+function buildQueue(){
+  const p=pool(); const due=[], fresh=[];
+  p.forEach(c=>{ const st=getState(c.key); if(!st) fresh.push(c); else if(now()>=st.due) due.push(c); });
+  due.sort((a,b)=> getState(a.key).due - getState(b.key).due);
+  queue=[...due, ...fresh.slice(0,8)];
+  return queue;
+}
+function updateStats(){
+  const p=pool(); let due=0,fresh=0,learn=0,master=0;
+  p.forEach(c=>{ const cat=cardCategory(c.key);
+    if(cat==="new")fresh++; else if(cat==="due"||cat==="due-mastered")due++; else if(cat==="learning")learn++; else if(cat==="mastered")master++; });
+  sDue.textContent=due; sNew.textContent=fresh; sLearn.textContent=learn; sMaster.textContent=master;
+}
+
+/* ================= RENDER ================= */
+const flashcard=document.getElementById('flashcard');
+const cardFront=document.getElementById('cardFront');
+const cardBack=document.getElementById('cardBack');
+const sDue=document.getElementById('sDue'), sNew=document.getElementById('sNew'),
+      sLearn=document.getElementById('sLearn'), sMaster=document.getElementById('sMaster');
+
+function lvlText(key){ const st=getState(key); return st ? ("レベル "+(st.reps||0)+" ・ 次回 "+fmtInterval(st.interval||0)) : "新規カード"; }
+
+function nextCard(){
+  flashcard.classList.remove('flipped');
+  document.getElementById('ratings').classList.add('hidden');
+  document.getElementById('showBtn').classList.remove('hidden');
+  if(queue.length===0) buildQueue();
+  if(queue.length===0){ showDone(); return; }
+  currentCard=queue[0]; renderCard(currentCard);
+}
+function renderCard(c){
+  document.getElementById('studyArea').classList.remove('hidden');
+  document.getElementById('doneCard').classList.add('hidden');
+  if(c.type==="eq"){
+    cardFront.innerHTML = `<span class="badge eq">電離式</span><span class="lvl-tag">${lvlText(c.key)}</span>
+      <div class="label">${c.name}</div><div class="reading">電離式を答えよう</div><div class="hint">タップで答え</div>`;
+    cardBack.innerHTML = `<span class="badge eq">電離式</span>
+      <div class="eq-display">${c.left}<span class="arrow">→</span><span class="cat">${c.cat}</span> + <span class="an">${c.an}</span></div>
+      <div class="reading">${c.name}</div>`;
+  } else {
+    const clr=c.type==="plus"?"plusclr":"minusclr", bc=c.type==="plus"?"plus":"minus", bt=c.type==="plus"?"陽イオン":"陰イオン";
+    cardFront.innerHTML = `<span class="badge ${bc}">${bt}</span><span class="lvl-tag">${lvlText(c.key)}</span>
+      <div class="label">${c.name}</div><div class="reading">化学式は？</div>
+      ${c.multi?'<div class="multi-note">★ 多原子イオン</div>':''}<div class="hint">タップで答え</div>`;
+    cardBack.innerHTML = `<span class="badge ${bc}">${bt}</span><div class="formula ${clr}">${c.formula}</div><div class="reading">${c.name}</div>`;
+  }
+  const st=getState(c.key)||{}; const ivs=previewIntervals(st);
+  for(let i=0;i<4;i++) document.getElementById('iv'+i).textContent=ivs[i];
+}
+
+document.getElementById('showBtn').onclick=()=>{
+  flashcard.classList.add('flipped');
+  document.getElementById('showBtn').classList.add('hidden');
+  document.getElementById('ratings').classList.remove('hidden');
+};
+flashcard.onclick=()=>{
+  if(document.getElementById('showBtn').classList.contains('hidden')){ flashcard.classList.toggle('flipped'); }
+  else { flashcard.classList.add('flipped'); document.getElementById('showBtn').classList.add('hidden'); document.getElementById('ratings').classList.remove('hidden'); }
+};
+
+document.querySelectorAll('.rate-btn').forEach(btn=>{
+  btn.onclick=()=>{
+    if(!currentCard) return;
+    const q=parseInt(btn.dataset.q); const st=getState(currentCard.key)||{}; const s=schedule(st,q);
+    progress[currentCard.key]={ due: now()+s.interval, interval:s.interval, ease:s.ease, reps:s.reps };
+    queue.shift();
+    if(q===0) queue.push(currentCard);
+    updateStats(); saveSoon(); nextCard();
+  };
+});
+
+function setSaveStatus(t,spin){ document.getElementById('saveStatus').innerHTML = spin ? (t+' <span class="spinner"></span>') : t; }
+function saveSoon(){ clearTimeout(saveTimer); saveTimer=setTimeout(doSave,500); }
+async function doSave(){
+  if(!currentUser) return;
+  setSaveStatus("保存中", true);
+  try { await sbSave(currentUser, progress); setSaveStatus("✓ クラウドに保存しました"); setTimeout(()=>setSaveStatus(""),1200); }
+  catch(e){ setSaveStatus("⚠ 保存できませんでした（通信を確認）"); }
+}
+
+function showDone(){
+  document.getElementById('studyArea').classList.add('hidden');
+  document.getElementById('doneCard').classList.remove('hidden');
+  const p=pool(); let nextDue=Infinity;
+  p.forEach(c=>{ const st=getState(c.key); if(st && st.due>now()) nextDue=Math.min(nextDue,st.due); });
+  const total=p.length, mastered=p.filter(c=>cardCategory(c.key)==="mastered").length;
+  document.getElementById('doneMsg').innerHTML = nextDue===Infinity
+    ? `この範囲のカードをすべて学習しました！(${mastered}/${total} 習得)`
+    : `次の復習は約 ${fmtInterval(nextDue-now())} 後です。<br>習得 ${mastered}/${total} 枚。また来てね！`;
+}
+document.getElementById('restartBtn').onclick=()=>{
+  const p=pool(); p.forEach(c=>{ if(progress[c.key]) progress[c.key].due=now(); });
+  buildQueue(); nextCard();
+};
+
+document.querySelectorAll('#filters .chip').forEach(ch=>{
+  ch.onclick=()=>{
+    document.querySelectorAll('#filters .chip').forEach(x=>x.classList.remove('on'));
+    ch.classList.add('on'); filter=ch.dataset.c; updateStats(); buildQueue(); nextCard();
+  };
+});
+
+function toast(msg){ const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),1800); }
+
+/* ================= LOGIN ================= */
+async function initLogin(){
+  const users=await sbListUsers();
+  if(users.length){
+    document.getElementById('returning').classList.remove('hidden');
+    const box=document.getElementById('retChips'); box.innerHTML="";
+    users.forEach(u=>{ const b=document.createElement('button'); b.className="ret-chip"; b.textContent="👤 "+u; b.onclick=()=>enterApp(u); box.appendChild(b); });
+  }
+}
+async function enterApp(name){
+  const btn=document.getElementById('startBtn'); btn.disabled=true; btn.textContent="読み込み中…";
+  currentUser=name;
+  progress=await sbLoad(name);
+  document.getElementById('userName').textContent=name;
+  document.getElementById('login').classList.add('hidden');
+  document.getElementById('appBody').style.display="block";
+  updateStats(); buildQueue(); nextCard();
+  toast(name+" さんの記録を読み込みました");
+  btn.disabled=false; btn.textContent="はじめる";
+}
+document.getElementById('startBtn').onclick=()=>{
+  const name=document.getElementById('nameInput').value.trim();
+  if(!name){ document.getElementById('nameInput').focus(); return; }
+  enterApp(name);
+};
+document.getElementById('nameInput').addEventListener('keydown', e=>{ if(e.key==="Enter") document.getElementById('startBtn').click(); });
+document.getElementById('switchBtn').onclick=async ()=>{
+  await doSave();
+  document.getElementById('appBody').style.display="none";
+  document.getElementById('login').classList.remove('hidden');
+  document.getElementById('nameInput').value="";
+  initLogin();
+};
+window.addEventListener('beforeunload', ()=>{ if(currentUser) navigator.sendBeacon && sbSave(currentUser, progress); });
+
+initLogin();
+</script>
+</body>
+</html>
