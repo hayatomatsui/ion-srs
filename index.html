@@ -503,6 +503,15 @@ document.getElementById('switchBtn').onclick=async ()=>{
   document.getElementById('nameInput').value="";
   initLogin();
 };
+document.addEventListener('visibilitychange', ()=>{
+  if(document.visibilityState === "hidden") doSave();
+});
+window.addEventListener('beforeunload', event=>{
+  // Closing during an earlier save may discard a newer answer waiting behind it.
+  if(!pendingSave) return;
+  event.preventDefault();
+  event.returnValue = true;
+});
 window.addEventListener('pagehide', doSave);
 
 initLogin();
