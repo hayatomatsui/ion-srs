@@ -225,18 +225,20 @@ async function sbListUsers(){
   } catch(e){ return []; }
 }
 async function sbLoad(username){
-  try {
-    const r = await fetch(REST + "?username=eq." + encodeURIComponent(username) + "&select=progress", { headers: HEADERS });
-    if(!r.ok) return {};
-    const rows = await r.json();
-    if(rows.length) return rows[0].progress || {};
-  } catch(e){}
-  return {};
+  const r = await fetch(REST + "?username=eq." + encodeURIComponent(username) + "&select=progress&limit=1", { headers: HEADERS });
+  if(!r.ok) throw new Error("load failed " + r.status);
+  const rows = await r.json();
+  if(!Array.isArray(rows)) throw new Error("Invalid response");
+  if(!rows.length) return {};
+  const saved = rows[0].progress;
+  if(!saved || typeof saved !== "object" || Array.isArray(saved)) throw new Error("Invalid progress");
+  return saved;
 }
 async function sbSave(username, progressObj){
   // upsert via POST with merge-duplicates
   const r = await fetch(REST, {
     method: "POST",
+    keepalive: true,
     headers: { ...HEADERS, "Prefer": "resolution=merge-duplicates,return=minimal" },
     body: JSON.stringify({ username, progress: progressObj, updated_at: new Date().toISOString() })
   });
@@ -379,12 +381,42 @@ document.querySelectorAll('.rate-btn').forEach(btn=>{
 });
 
 function setSaveStatus(t,spin){ document.getElementById('saveStatus').innerHTML = spin ? (t+' <span class="spinner"></span>') : t; }
-function saveSoon(){ clearTimeout(saveTimer); saveTimer=setTimeout(doSave,500); }
+let lastSaved = null;
+let pendingSave = null;
+let statusTimer = null;
+function saveSoon(){
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(doSave, 500);
+}
 async function doSave(){
-  if(!currentUser) return;
+  clearTimeout(saveTimer);
+  if(pendingSave) return pendingSave;
+  if(!currentUser || JSON.stringify(progress) === lastSaved) return true;
+  pendingSave = flushProgress();
+  try {
+    return await pendingSave;
+  } finally {
+    pendingSave = null;
+  }
+}
+async function flushProgress(){
+  clearTimeout(statusTimer);
   setSaveStatus("保存中", true);
-  try { await sbSave(currentUser, progress); setSaveStatus("✓ クラウドに保存しました"); setTimeout(()=>setSaveStatus(""),1200); }
-  catch(e){ setSaveStatus("⚠ 保存できませんでした（通信を確認）"); }
+  try {
+    // An answer may change progress while the previous request is in flight.
+    while(JSON.stringify(progress) !== lastSaved){
+      const snapshot = JSON.stringify(progress);
+      await sbSave(currentUser, progress);
+      lastSaved = snapshot;
+      recentUsers = [currentUser, ...recentUsers.filter(name => name !== currentUser)].slice(0, 12);
+    }
+    setSaveStatus("✓ クラウドに保存しました");
+    statusTimer = setTimeout(()=>setSaveStatus(""), 1200);
+    return true;
+  } catch(e){
+    setSaveStatus("⚠ 保存できませんでした（通信を確認）");
+    return false;
+  }
 }
 
 function showDone(){
@@ -412,8 +444,13 @@ document.querySelectorAll('#filters .chip').forEach(ch=>{
 function toast(msg){ const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),1800); }
 
 /* ================= LOGIN ================= */
+let recentUsers = [];
 async function initLogin(){
-  const users=await sbListUsers();
+  if(!recentUsers.length){
+    const users = await sbListUsers();
+    if(!recentUsers.length) recentUsers = users;
+  }
+  const users = recentUsers;
   if(users.length){
     document.getElementById('returning').classList.remove('hidden');
     const box=document.getElementById('retChips'); box.innerHTML="";
@@ -421,15 +458,26 @@ async function initLogin(){
   }
 }
 async function enterApp(name){
-  const btn=document.getElementById('startBtn'); btn.disabled=true; btn.textContent="読み込み中…";
-  currentUser=name;
-  progress=await sbLoad(name);
+  const btn = document.getElementById('startBtn');
+  if(btn.disabled || currentUser) return;
+  btn.disabled = true;
+  btn.textContent = "読み込み中…";
+  try {
+    progress = await sbLoad(name);
+  } catch(e){
+    toast("記録を読み込めません。時間をおいて再度お試しください");
+    return;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "はじめる";
+  }
+  currentUser = name;
+  lastSaved = JSON.stringify(progress);
   document.getElementById('userName').textContent=name;
   document.getElementById('login').classList.add('hidden');
   document.getElementById('appBody').style.display="block";
   updateStats(); buildQueue(); nextCard();
   toast(name+" さんの記録を読み込みました");
-  btn.disabled=false; btn.textContent="はじめる";
 }
 document.getElementById('startBtn').onclick=()=>{
   const name=document.getElementById('nameInput').value.trim();
@@ -438,13 +486,33 @@ document.getElementById('startBtn').onclick=()=>{
 };
 document.getElementById('nameInput').addEventListener('keydown', e=>{ if(e.key==="Enter") document.getElementById('startBtn').click(); });
 document.getElementById('switchBtn').onclick=async ()=>{
-  await doSave();
+  const btn = document.getElementById('switchBtn');
+  if(btn.disabled) return;
+  btn.disabled = true;
+  const saved = await doSave();
+  btn.disabled = false;
+  if(!saved){
+    toast("未保存の記録があります。通信を確認して再度お試しください");
+    return;
+  }
+  currentUser = null;
+  clearTimeout(statusTimer);
+  setSaveStatus("");
   document.getElementById('appBody').style.display="none";
   document.getElementById('login').classList.remove('hidden');
   document.getElementById('nameInput').value="";
   initLogin();
 };
-window.addEventListener('beforeunload', ()=>{ if(currentUser) navigator.sendBeacon && sbSave(currentUser, progress); });
+document.addEventListener('visibilitychange', ()=>{
+  if(document.visibilityState === "hidden") doSave();
+});
+window.addEventListener('beforeunload', event=>{
+  // Closing during an earlier save may discard a newer answer waiting behind it.
+  if(!pendingSave) return;
+  event.preventDefault();
+  event.returnValue = true;
+});
+window.addEventListener('pagehide', doSave);
 
 initLogin();
 </script>
